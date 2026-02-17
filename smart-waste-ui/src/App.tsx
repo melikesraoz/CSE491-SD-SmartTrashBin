@@ -15,15 +15,15 @@ interface BinPoint {
 
 const App: React.FC = () => {
   const mapRef = useRef<L.Map | null>(null);
-  
+
   const greenIcon = L.icon({
     iconUrl: trashBin,
     shadowUrl: trashBin,
-    iconSize:     [40, 40],
-    shadowSize:   [0, 0],
-    iconAnchor:   [20, 40],
+    iconSize: [40, 40],
+    shadowSize: [0, 0],
+    iconAnchor: [20, 40],
     shadowAnchor: [0, 0],
-    popupAnchor:  [-3, -76]
+    popupAnchor: [-3, -76]
   });
 
   const [points, setPoints] = useState<BinPoint[]>([]);
@@ -108,7 +108,7 @@ const App: React.FC = () => {
       xhr.addEventListener('load', () => {
         if (xhr.status === 201) {
           const response = JSON.parse(xhr.responseText);
-          
+
           // Show success notification
           setNotification({
             open: true,
@@ -126,7 +126,7 @@ const App: React.FC = () => {
             severity: 'error'
           });
         }
-        
+
         setIsUploading(false);
         setUploadProgress(0);
       });
@@ -203,7 +203,7 @@ const App: React.FC = () => {
         };
       }
     });
-    
+
     return marker;
   }
 
@@ -240,8 +240,9 @@ const App: React.FC = () => {
     // Add markers for each bin
     points.forEach(p => {
       addMarker(
-        mapRef.current!, 
-        { id: p.id,
+        mapRef.current!,
+        {
+          id: p.id,
           lat: p.lat,
           lng: p.lng,
           title: p.title,
@@ -249,13 +250,27 @@ const App: React.FC = () => {
         }, greenIcon, (binId, marker) => {
           deleteBin(binId);
           marker.removeFrom(mapRef.current!);
-        } 
+        }
       );
     });
   }, [points]);
 
   const [isAddMode, setIsAddMode] = useState(false);
-    
+
+  // Toggle marker cursor on the map when add mode is active
+  useEffect(() => {
+    const mapContainer = document.getElementById('map');
+    if (!mapContainer) return;
+    if (isAddMode) {
+      mapContainer.classList.add('marker-cursor-active');
+    } else {
+      mapContainer.classList.remove('marker-cursor-active');
+    }
+    return () => {
+      mapContainer.classList.remove('marker-cursor-active');
+    };
+  }, [isAddMode]);
+
   // new marker
   useEffect(() => {
     if (!mapRef.current) return;
@@ -289,7 +304,9 @@ const App: React.FC = () => {
           </div>
         `)
         .openOn(mapRef.current!);
-      
+
+      setIsAddMode(false); // Revert cursor as soon as popup opens
+
       setTimeout(() => {
         const addButton = document.getElementById("addMarkerBtn");
         if (!addButton) return;
@@ -298,11 +315,11 @@ const App: React.FC = () => {
           const input = document.getElementById("addTitle") as HTMLInputElement | null;
           const markerTitle = input?.value || "Untitled Marker";
           const newMarkerData = {
-              lat: e.latlng.lat,
-              lng: e.latlng.lng,
-              title: markerTitle,
-              fill: Math.floor(Math.random() * 101)
-            };
+            lat: e.latlng.lat,
+            lng: e.latlng.lng,
+            title: markerTitle,
+            fill: Math.floor(Math.random() * 101)
+          };
 
           try {
             await createBin(newMarkerData);
@@ -323,7 +340,7 @@ const App: React.FC = () => {
       popup.off("add");
     };
   }, [isAddMode, createBin]);
-    
+
   return (
     <>
       <Box sx={{ height: "100vh", width: "100vw" }}>
@@ -341,7 +358,7 @@ const App: React.FC = () => {
       />
 
       {/* Upload File Button */}
-      <Button 
+      <Button
         variant="contained"
         component="label"
         htmlFor="file-upload-input"
@@ -350,8 +367,8 @@ const App: React.FC = () => {
           position: 'absolute',
           bottom: 70,
           right: 20,
-          width: "140px", 
-          height: "44px", 
+          width: "140px",
+          height: "44px",
           zIndex: 1000,
           bgcolor: "#007bff",
           color: "#ffffff",
@@ -374,7 +391,7 @@ const App: React.FC = () => {
             color: "#ffffff",
             boxShadow: "none",
           }
-        }} 
+        }}
       >
         {isUploading ? `Uploading ${Math.round(uploadProgress)}%` : "Upload File"}
       </Button>
@@ -390,8 +407,8 @@ const App: React.FC = () => {
             zIndex: 999,
           }}
         >
-          <LinearProgress 
-            variant="determinate" 
+          <LinearProgress
+            variant="determinate"
             value={uploadProgress}
             sx={{
               height: 6,
@@ -407,13 +424,13 @@ const App: React.FC = () => {
       )}
 
       {/* Add Marker Button */}
-      <Button 
+      <Button
         sx={{
           position: 'absolute',
           bottom: 20,
           right: 20,
-          width: "140px", 
-          height: "44px", 
+          width: "140px",
+          height: "44px",
           zIndex: 1000,
           bgcolor: isAddMode ? "#ff4757" : "#23a200",
           color: "#ffffff",
@@ -421,21 +438,21 @@ const App: React.FC = () => {
           fontSize: "14px",
           borderRadius: "8px",
           textTransform: "none",
-          boxShadow: isAddMode 
-            ? "0 4px 12px rgba(255, 71, 87, 0.4)" 
+          boxShadow: isAddMode
+            ? "0 4px 12px rgba(255, 71, 87, 0.4)"
             : "0 4px 12px rgba(35, 162, 0, 0.4)",
           transition: "all 0.3s ease",
           '&:hover': {
             bgcolor: isAddMode ? "#ff3838" : "#1f8f00",
             transform: "translateY(-2px)",
-            boxShadow: isAddMode 
-              ? "0 6px 16px rgba(255, 71, 87, 0.5)" 
+            boxShadow: isAddMode
+              ? "0 6px 16px rgba(255, 71, 87, 0.5)"
               : "0 6px 16px rgba(35, 162, 0, 0.5)",
           },
           '&:active': {
             transform: "translateY(0px)",
           }
-        }} 
+        }}
         onClick={() => setIsAddMode(!isAddMode)}
       >
         {isAddMode ? "✕ Cancel" : "+ Add Marker"}
@@ -451,7 +468,7 @@ const App: React.FC = () => {
           zIndex: 2000,
         }}
       >
-        <Alert 
+        <Alert
           onClose={() => setNotification(prev => ({ ...prev, open: false }))}
           severity={notification.severity}
           sx={{
