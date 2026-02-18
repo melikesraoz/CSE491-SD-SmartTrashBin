@@ -67,6 +67,35 @@ body,
   box-shadow: 0 2px 4px rgba(255, 71, 87, 0.2);
 }
 
+.marker-popup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.marker-edit-btn {
+  flex: 1;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(0, 123, 255, 0.2);
+}
+
+.marker-edit-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
+}
+
+.marker-delete-btn {
+  flex: 1;
+}
+
 .marker-delete-btn:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(255, 71, 87, 0.3);
@@ -158,4 +187,229 @@ body,
 
 .read-the-docs {
   color: #888;
+}
+
+/* ── Edit Modal ── */
+/* ── Edit Modal ── */
+.edit-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1500;
+  animation: fadeIn 0.2s ease;
+  pointer-events: none;
+  /* Allow clicks to pass through to map */
+}
+
+.edit-modal {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 28px 32px;
+  min-width: 360px;
+  max-width: 420px;
+  width: 90%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  animation: slideUp 0.25s ease;
+  pointer-events: auto;
+  /* Re-enable clicks on the modal itself */
+}
+
+.edit-modal-title {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a1a;
+  margin: 0 0 24px 0;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #e0e0e0;
+}
+
+.edit-modal-field {
+  margin-bottom: 20px;
+}
+
+.edit-modal-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: #555;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.edit-modal-hint {
+  font-weight: 400;
+  font-size: 11px;
+  color: #999;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.edit-modal-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 15px;
+  color: #1a1a1a;
+  background: #fafafa;
+  box-sizing: border-box;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.edit-modal-input:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.1);
+  outline: none;
+  background: #ffffff;
+}
+
+.edit-modal-slider {
+  width: 100%;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: linear-gradient(90deg, #4CAF50, #FFC107, #ff4757);
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+
+.edit-modal-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #007bff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.edit-modal-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.edit-modal-slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #aaa;
+  margin-top: 4px;
+}
+
+.edit-modal-coords {
+  display: flex;
+  gap: 12px;
+}
+
+.edit-modal-coord {
+  flex: 1;
+  background: #f5f7fa;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.edit-modal-coord-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.edit-modal-coord-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.edit-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.edit-modal-cancel {
+  flex: 1;
+  padding: 12px 16px;
+  background: #f0f0f0;
+  color: #555;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.edit-modal-cancel:hover {
+  background: #e0e0e0;
+}
+
+.edit-modal-save {
+  flex: 1.5;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 123, 255, 0.3);
+}
+
+.edit-modal-save:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.4);
+}
+
+/* Draggable edit marker */
+.edit-draggable-icon {
+  filter: hue-rotate(200deg) brightness(1.2);
+  cursor: grab !important;
+  transition: transform 0.15s ease;
+}
+
+.edit-draggable-icon:active {
+  cursor: grabbing !important;
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }

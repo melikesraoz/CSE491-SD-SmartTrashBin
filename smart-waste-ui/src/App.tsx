@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Box, Button, LinearProgress, Snackbar, Alert } from "@mui/material";
@@ -71,6 +71,106 @@ const App: React.FC = () => {
       throw error;
     }
   };
+
+  const updateBin = async (binId: number, binData: Partial<Omit<BinPoint, 'id'>>) => {
+    try {
+      const response = await fetch(`/api/v1/bins/${binId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(binData),
+      });
+      if (!response.ok) throw new Error('Failed to update bin');
+      const updatedBin = await response.json();
+      setPoints(prev => prev.map(bin => bin.id === binId ? updatedBin : bin));
+      return updatedBin;
+    } catch (error) {
+      console.error('Error updating bin:', error);
+      throw error;
+    }
+  };
+
+  // Edit modal state
+  const [editingBin, setEditingBin] = useState<BinPoint | null>(null);
+  const [editForm, setEditForm] = useState({ title: '', fill: 0, lat: 0, lng: 0 });
+  const editMarkerRef = useRef<L.Marker | null>(null);
+
+  const openEditModal = useCallback((bin: BinPoint) => {
+    setEditingBin(bin);
+    setEditForm({ title: bin.title, fill: bin.fill, lat: bin.lat, lng: bin.lng });
+    // Close any open popup
+    mapRef.current?.closePopup();
+  }, []);
+
+  const closeEditModal = () => {
+    setEditingBin(null);
+    if (editMarkerRef.current && mapRef.current) {
+      mapRef.current.removeLayer(editMarkerRef.current);
+      editMarkerRef.current = null;
+    }
+  };
+
+  const handleEditSave = async () => {
+    if (!editingBin) return;
+    try {
+      await updateBin(editingBin.id, {
+        title: editForm.title,
+        fill: editForm.fill,
+        lat: editForm.lat,
+        lng: editForm.lng,
+      });
+      setNotification({ open: true, message: 'Bin başarıyla güncellendi!', severity: 'success' });
+      closeEditModal();
+    } catch {
+      setNotification({ open: true, message: 'Güncelleme başarısız oldu.', severity: 'error' });
+    }
+  };
+
+  // Draggable edit marker effect
+  useEffect(() => {
+    if (!mapRef.current) return;
+
+    // Clean up previous edit marker
+    if (editMarkerRef.current) {
+      mapRef.current.removeLayer(editMarkerRef.current);
+      editMarkerRef.current = null;
+    }
+
+    if (editingBin) {
+      const editIcon = L.icon({
+        iconUrl: trashBin,
+        iconSize: [48, 48],
+        iconAnchor: [24, 48],
+        popupAnchor: [-3, -50],
+        className: 'edit-draggable-icon',
+      });
+
+      const marker = L.marker([editForm.lat, editForm.lng], {
+        icon: editIcon,
+        draggable: true,
+        zIndexOffset: 1000,
+      }).addTo(mapRef.current);
+
+      marker.bindTooltip('Sürükleyerek konumu değiştirin', {
+        permanent: false,
+        direction: 'top',
+        offset: [0, -50],
+      });
+
+      marker.on('dragend', () => {
+        const pos = marker.getLatLng();
+        setEditForm(prev => ({ ...prev, lat: pos.lat, lng: pos.lng }));
+      });
+
+      editMarkerRef.current = marker;
+    }
+
+    return () => {
+      if (editMarkerRef.current && mapRef.current) {
+        mapRef.current.removeLayer(editMarkerRef.current);
+        editMarkerRef.current = null;
+      }
+    };
+  }, [editingBin]);
 
   // Upload functionality
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -165,9 +265,10 @@ const App: React.FC = () => {
     map: L.Map,
     data: BinPoint,
     icon: L.Icon,
-    onDelete: (id: number, marker: L.Marker) => void
+    onDelete: (id: number, marker: L.Marker) => void,
+    onEdit: (bin: BinPoint) => void
   ) {
-    const marker = L.marker([data.lat, data.lng], { icon }).addTo(map);
+    const marker = L.marker([data.lat, data.lng], { icon, draggable: true }).addTo(map);
 
     const popupHtml = `
       <div class="marker-popup">
@@ -186,20 +287,47 @@ const App: React.FC = () => {
             <span class="marker-popup-value">%${data.fill.toFixed(2)}</span>
           </div>
         </div>
-        <button id="del-${data.id}" class="marker-delete-btn">
-          🗑️ Sil
-        </button>
+        <div class="marker-popup-actions">
+          <button id="edit-${data.id}" class="marker-edit-btn">
+             Düzenle
+          </button>
+          <button id="del-${data.id}" class="marker-delete-btn">
+             Sil
+          </button>
+        </div>
       </div>
     `;
+    // Update position when marker is dragged
+    marker.on('dragend', async () => {
+      const pos = marker.getLatLng();
+      try {
+        // Call API directly without updating state (to avoid re-render loop)
+        const response = await fetch(`/api/v1/bins/${data.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ lat: pos.lat, lng: pos.lng }),
+        });
+        if (!response.ok) throw new Error('Failed to update');
+      } catch (error) {
+        marker.setLatLng([data.lat, data.lng]);
+        console.error('Failed to update marker position:', error);
+      }
+    });
 
     marker.bindPopup(popupHtml);
 
     marker.on("popupopen", () => {
-      const btn = document.getElementById(`del-${data.id}`);
-      if (btn) {
-        btn.onclick = () => {
+      const delBtn = document.getElementById(`del-${data.id}`);
+      if (delBtn) {
+        delBtn.onclick = () => {
           console.log("removed", data.id);
           onDelete(data.id, marker);
+        };
+      }
+      const editBtn = document.getElementById(`edit-${data.id}`);
+      if (editBtn) {
+        editBtn.onclick = () => {
+          onEdit(data);
         };
       }
     });
@@ -250,10 +378,12 @@ const App: React.FC = () => {
         }, greenIcon, (binId, marker) => {
           deleteBin(binId);
           marker.removeFrom(mapRef.current!);
+        }, (bin) => {
+          openEditModal(bin);
         }
       );
     });
-  }, [points]);
+  }, [points, openEditModal]);
 
   const [isAddMode, setIsAddMode] = useState(false);
 
@@ -457,6 +587,62 @@ const App: React.FC = () => {
       >
         {isAddMode ? "✕ Cancel" : "+ Add Marker"}
       </Button>
+
+      {/* Edit Modal */}
+      {editingBin && (
+        <div className="edit-modal-overlay" onClick={closeEditModal}>
+          <div className="edit-modal" onClick={e => e.stopPropagation()}>
+            <h2 className="edit-modal-title">✏️ Bin Düzenle</h2>
+
+            <div className="edit-modal-field">
+              <label className="edit-modal-label">Başlık</label>
+              <input
+                className="edit-modal-input"
+                type="text"
+                value={editForm.title}
+                onChange={e => setEditForm(prev => ({ ...prev, title: e.target.value }))}
+                placeholder="Başlık girin..."
+              />
+            </div>
+
+            <div className="edit-modal-field">
+              <label className="edit-modal-label">Doluluk Oranı: %{editForm.fill}</label>
+              <input
+                className="edit-modal-slider"
+                type="range"
+                min={0}
+                max={100}
+                value={editForm.fill}
+                onChange={e => setEditForm(prev => ({ ...prev, fill: Number(e.target.value) }))}
+              />
+              <div className="edit-modal-slider-labels">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%</span>
+              </div>
+            </div>
+
+            <div className="edit-modal-field">
+              <label className="edit-modal-label">📍 Konum <span className="edit-modal-hint">(Haritadaki marker'ı sürükleyin)</span></label>
+              <div className="edit-modal-coords">
+                <div className="edit-modal-coord">
+                  <span className="edit-modal-coord-label">Lat:</span>
+                  <span className="edit-modal-coord-value">{editForm.lat.toFixed(6)}</span>
+                </div>
+                <div className="edit-modal-coord">
+                  <span className="edit-modal-coord-label">Lng:</span>
+                  <span className="edit-modal-coord-value">{editForm.lng.toFixed(6)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="edit-modal-actions">
+              <button className="edit-modal-cancel" onClick={closeEditModal}>İptal</button>
+              <button className="edit-modal-save" onClick={handleEditSave}> Kaydet</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Notification Snackbar */}
       <Snackbar
